@@ -1,0 +1,20 @@
+[Unit]
+Description=Sandbox App Gunicorn
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory={{ app_dir }}
+Environment="PATH={{ venv_dir }}/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="DATABASE_URL=postgresql://{{ db_user }}:{{ db_password }}@127.0.0.1/{{ db_name }}"
+Environment="REDIS_URL=redis://{{ redis_host }}:{{ redis_port }}/0"
+Environment="HOST_IP={{ host_ip }}"
+Environment="DATA_DIR={{ data_dir }}"
+Environment="APP_DIR={{ app_dir }}"
+ExecStart={{ venv_dir }}/bin/gunicorn -c {{ app_dir }}/gunicorn.conf.py wsgi:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

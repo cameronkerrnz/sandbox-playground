@@ -1,0 +1,25 @@
+---
+- name: Copy healthcheck bats script
+  copy:
+    src: healthcheck.bats
+    dest: /usr/local/bin/healthcheck.bats
+    mode: '0755'
+    owner: root
+    group: root
+
+- name: Provision .pgpass for root user
+  copy:
+    src: pgpass_root
+    dest: /root/.pgpass
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Run healthcheck bats script
+  command: bats /usr/local/bin/healthcheck.bats
+  register: healthcheck_result
+  ignore_errors: yes
+
+- name: Print healthcheck results
+  debug:
+    var: healthcheck_result.stdout

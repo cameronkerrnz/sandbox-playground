@@ -1,0 +1,110 @@
+- name: Mirror sandbox_app to /var/www/sandbox_app
+  command: >
+    rsync -a --delete {{ prov_app_dir }}/ /var/www/sandbox_app/
+  become: true
+  tags: app_sync
+
+- name: Install packages
+  include_tasks: "install-{{ ansible_os_family }}.yml"
+
+- name: Create Python virtualenv
+  command: python3 -m venv {{ venv_dir }}
+  args:
+    creates: "{{ venv_dir }}/bin/activate"
+
+- name: Detect Python version in virtualenv
+  command: "{{ venv_dir }}/bin/python3 -c 'import sys; print(sys.version_info.minor)'"
+  register: py_minor
+  changed_when: false
+
+- name: Select requirements file
+  set_fact:
+    requirements_file: "{{ 'requirements-legacy.txt' if py_minor.stdout | int < 9 else 'requirements.txt' }}"
+
+- name: Upgrade pip and setuptools in virtualenv
+  command: "{{ venv_dir }}/bin/python3 -m pip install --upgrade pip 'setuptools<71'"
+  changed_when: true
+
+- name: Install Python dependencies
+  pip:
+    requirements: "{{ prov_app_dir }}/{{ requirements_file }}"
+    virtualenv: "{{ venv_dir }}"
+
+- name: Fix SELinux context for venv binaries (RedHat)
+  command: chcon -R -t bin_t {{ venv_dir }}/bin/
+  when: ansible_os_family == "RedHat"
+  changed_when: true
+
+- name: Set ownership of app directory
+  file:
+    path: "{{ app_dir }}"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    recurse: yes
+
+- name: Set ownership of data directory
+  file:
+    path: "{{ data_dir }}"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+
+- name: Ensure static placeholder file exists
+  copy:
+    content: "This file lives in the static directory. It should be readable but NOT writable from inside a sandbox.\n"
+    dest: "{{ app_dir }}/sandbox_app/static/placeholder.txt"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Run database schema migration
+  become_user: "{{ app_user }}"
+  shell: >
+    PGPASSWORD="{{ db_password }}" psql -h 127.0.0.1
+    -U {{ db_user }} -d {{ db_name }}
+    -f {{ app_dir }}/migrations/init.sql
+  args:
+    executable: /bin/bash
+  changed_when: false
+  ignore_errors: true
+
+- name: Deploy gunicorn systemd service
+  template:
+    src: gunicorn.service.j2
+    dest: /etc/systemd/system/sandbox-gunicorn.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart gunicorn
+
+- name: Deploy celery systemd service
+  template:
+    src: celery.service.j2
+    dest: /etc/systemd/system/sandbox-celery.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart celery
+
+- name: Deploy gunicorn config
+  template:
+    src: gunicorn.conf.py.j2
+    dest: "{{ app_dir }}/gunicorn.conf.py"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0644"
+  notify: restart gunicorn
+
+- name: Enable and start gunicorn
+  systemd:
+    name: sandbox-gunicorn
+    state: started
+    enabled: yes
+    daemon_reload: yes
+
+- name: Enable and start celery
+  systemd:
+    name: sandbox-celery
+    state: started
+    enabled: yes
+    daemon_reload: yes

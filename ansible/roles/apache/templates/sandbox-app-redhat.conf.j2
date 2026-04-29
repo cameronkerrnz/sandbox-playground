@@ -1,0 +1,24 @@
+<VirtualHost *:80>
+    ServerName sandbox-playground
+
+    # Reverse proxy to gunicorn
+    ProxyPreserveHost On
+    ProxyPass /data/ !
+    ProxyPass / http://{{ gunicorn_bind }}/
+    ProxyPassReverse / http://{{ gunicorn_bind }}/
+
+    # Serve result files directly from /data/
+    Alias /data/ {{ data_dir }}/
+    <Directory {{ data_dir }}/>
+        Options Indexes FollowSymLinks
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    # Security headers
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+
+    ErrorLog /var/log/httpd/sandbox-error.log
+    CustomLog /var/log/httpd/sandbox-access.log combined
+</VirtualHost>

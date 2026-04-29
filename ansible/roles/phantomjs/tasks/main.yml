@@ -1,0 +1,40 @@
+---
+# PhantomJS 2.1.1 only ships x86_64 binaries. Skip on other architectures.
+- name: Install PhantomJS (x86_64 only)
+  when: ansible_architecture == "x86_64"
+  block:
+    - name: Check if phantomjs is already installed
+      stat:
+        path: /usr/local/bin/phantomjs
+      register: phantomjs_bin
+
+    - name: Download PhantomJS {{ phantomjs_version }}
+      get_url:
+        url: "https://bitbucket.org/ariya/phantomjs/downloads/phantomjs-{{ phantomjs_version }}-linux-x86_64.tar.bz2"
+        dest: /tmp/phantomjs.tar.bz2
+      when: not phantomjs_bin.stat.exists
+
+    - name: Extract PhantomJS
+      unarchive:
+        src: /tmp/phantomjs.tar.bz2
+        dest: /usr/local/share/
+        remote_src: yes
+      when: not phantomjs_bin.stat.exists
+
+    - name: Symlink phantomjs binary
+      file:
+        src: "/usr/local/share/phantomjs-{{ phantomjs_version }}-linux-x86_64/bin/phantomjs"
+        dest: /usr/local/bin/phantomjs
+        state: link
+      when: not phantomjs_bin.stat.exists
+
+    - name: Verify phantomjs works
+      command: phantomjs --version
+      register: phantomjs_check
+      changed_when: false
+      failed_when: false
+
+    - name: Warn if PhantomJS is not functional
+      debug:
+        msg: "PhantomJS is installed but not functional on this system (likely OpenSSL incompatibility). Playwright will be used as the renderer."
+      when: phantomjs_check.rc != 0

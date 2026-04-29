@@ -1,0 +1,30 @@
+---
+- name: Set Redis service name and config path
+  set_fact:
+    redis_service: "{{ 'redis-server' if ansible_os_family == 'Debian' else 'redis' }}"
+    redis_conf: "{{ '/etc/redis/redis.conf' if ansible_os_family == 'Debian' else ('/etc/redis/redis.conf' if ansible_distribution_major_version | int >= 9 else '/etc/redis.conf') }}"
+
+- name: Install Redis
+  include_tasks: "install-{{ ansible_os_family }}.yml"
+
+- name: Configure Redis to bind localhost only
+  lineinfile:
+    path: "{{ redis_conf }}"
+    regexp: '^bind '
+    line: 'bind 127.0.0.1'
+  notify: restart redis
+
+- name: Configure Redis Unix socket
+  blockinfile:
+    path: "{{ redis_conf }}"
+    block: |
+      unixsocket /var/run/redis/redis.sock
+      unixsocketperm 770
+    marker: "# {mark} ANSIBLE MANAGED - UNIX SOCKET"
+  notify: restart redis
+
+- name: Ensure Redis is started
+  systemd:
+    name: "{{ redis_service }}"
+    state: started
+    enabled: yes

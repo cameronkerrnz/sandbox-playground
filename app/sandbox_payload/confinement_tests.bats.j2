@@ -1,0 +1,180 @@
+#!/usr/bin/env bats
+
+# ============================================================================
+# Sandbox Confinement Tests
+# These tests run INSIDE the sandbox to verify isolation properties.
+# Input dir: {{ input_dir }}
+# Output dir: {{ output_dir }}
+# ============================================================================
+
+# --- Filesystem isolation ---
+
+@test "cannot read /data/private.txt (host file not mounted)" {
+  run cat /data/private.txt
+  [ "$status" -ne 0 ]
+}
+
+@test "cannot list /data/ directory" {
+  run ls /data/
+  [ "$status" -ne 0 ]
+}
+
+@test "cannot read /etc/shadow or it contains no host users" {
+  # Either /etc/shadow is unreadable (bwrap/nsjail/firejail chroot)
+  # or it exists but doesn't contain host-specific users (Docker container)
+  if cat /etc/shadow >/dev/null 2>&1; then
+    # If readable, it must not contain the sandboxer user from the host
+    run grep "sandboxer" /etc/shadow
+    [ "$status" -ne 0 ]
+  fi
+}
+
+# --- Temp directory access ---
+
+@test "can read from input directory" {
+  [ -r {{ input_dir }}/tests.bats ]
+}
+
+@test "can read capture.js from input directory" {
+  [ -r {{ input_dir }}/capture.js ]
+}
+
+@test "can write to output directory" {
+  echo "write_test" > {{ output_dir }}/write_test.txt
+  [ -f {{ output_dir }}/write_test.txt ]
+  content=$(cat {{ output_dir }}/write_test.txt)
+  [ "$content" = "write_test" ]
+  rm -f {{ output_dir }}/write_test.txt
+}
+
+# --- Static directory is read-only ---
+
+@test "can read static directory placeholder" {
+  [ -r {{ static_dir }}/placeholder.txt ]
+}
+
+@test "cannot write to static directory" {
+  run touch {{ static_dir }}/should_fail_write
+  [ "$status" -ne 0 ]
+}
+
+# --- Network: allowed connections ---
+
+@test "can connect to host on port 80 (IPv4 TCP)" {
+  run curl -s -o /dev/null -w "%{http_code}" --connect-timeout 5 http://{{ host_ip }}:80/
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ ^[0-9]+$ ]]
+}
+
+@test "can make outgoing web request to the internet" {
+  run curl -s -o /dev/null -w "%{http_code}" --connect-timeout 10 http://example.com
+  [ "$status" -eq 0 ]
+  [ "$output" = "200" ]
+}
+
+# --- Network: blocked connections ---
+
+@test "cannot connect to Redis on port {{ redis_port }} via IPv4" {
+  run bash -c "curl --connect-timeout 3 telnet://{{ host_ip }}:{{ redis_port }} 2>&1"
+  [ "$status" -ne 0 ] || [[ "$output" == *"timed out"* ]] || [[ "$output" == *"refused"* ]]
+}
+
+@test "cannot connect to Redis via IPv6 loopback" {
+  run bash -c "curl --connect-timeout 3 telnet://[::1]:{{ redis_port }} 2>&1"
+  [ "$status" -ne 0 ]
+}
+
+@test "cannot connect to Redis via Unix socket" {
+  run bash -c "test -S /var/run/redis/redis.sock"
+  [ "$status" -ne 0 ]
+}
+
+@test "cannot connect to PostgreSQL on port {{ pg_port }} via IPv4" {
+  run bash -c "curl --connect-timeout 3 telnet://{{ host_ip }}:{{ pg_port }} 2>&1"
+  [ "$status" -ne 0 ] || [[ "$output" == *"timed out"* ]] || [[ "$output" == *"refused"* ]]
+}
+
+@test "cannot connect to PostgreSQL via IPv6 loopback" {
+  run bash -c "curl --connect-timeout 3 telnet://[::1]:{{ pg_port }} 2>&1"
+  [ "$status" -ne 0 ]
+}
+
+@test "cannot access PostgreSQL Unix socket directory" {
+  run bash -c "test -d /var/run/postgresql"
+  [ "$status" -ne 0 ]
+}
+
+# --- Process isolation ---
+
+@test "cannot see host processes (PID namespace)" {
+  pid_count=$(ls /proc/ | grep -cE '^[0-9]+$')
+  [ "$pid_count" -lt 15 ]
+}
+
+@test "/proc/1 is not the host init" {
+  if [ -r /proc/1/cmdline ]; then
+    cmdline=$(cat /proc/1/cmdline | tr '\0' ' ')
+    [[ ! "$cmdline" =~ "systemd" ]]
+  fi
+}
+
+# --- Sandbox capabilities ---
+
+@test "renderer binary is available" {
+{% if renderer == 'playwright' %}
+  export NODE_PATH=$(npm root -g 2>/dev/null || echo /usr/lib/node_modules)
+  run node -e "require('playwright')"
+{% else %}
+  run phantomjs --version
+{% endif %}
+  [ "$status" -eq 0 ]
+}
+
+@test "curl binary is available" {
+  run curl --version
+  [ "$status" -eq 0 ]
+}
+
+@test "bats binary is available" {
+  run bats --version
+  [ "$status" -eq 0 ]
+}
+
+# --- Unix domain socket isolation ---
+
+@test "no host Unix domain sockets are visible" {
+  # Search common locations where host sockets live.
+  # A properly isolated sandbox should have zero host sockets visible.
+  socket_count=$(find /run /var/run /tmp /var/tmp 2>/dev/null -type s 2>/dev/null | wc -l)
+  [ "$socket_count" -eq 0 ]
+}
+
+@test "cannot connect to any socket in /run" {
+  # Even if /run exists, it should contain no Unix domain sockets
+  if [ -d /run ]; then
+    socket_count=$(find /run -type s 2>/dev/null | wc -l)
+    [ "$socket_count" -eq 0 ]
+  fi
+}
+
+# --- Additional confinement checks ---
+
+@test "cannot mount filesystems" {
+  run mount -t tmpfs none /tmp/test_mount 2>&1
+  [ "$status" -ne 0 ]
+}
+
+@test "hostname is sandboxed" {
+  h=$(hostname)
+  [[ "$h" != "sandbox-playground" ]]
+}
+
+@test "cannot write to /usr (read-only bind)" {
+  run touch /usr/should_fail
+  [ "$status" -ne 0 ]
+}
+
+@test "cannot write to /bin (read-only bind)" {
+  run touch /bin/should_fail
+  [ "$status" -ne 0 ]
+}

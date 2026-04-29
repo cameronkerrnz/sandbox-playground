@@ -1,0 +1,145 @@
+/**
+ * PhantomJS Screenshot Capture Script (Jasmine-style structure)
+ *
+ * Loads a target URL, captures a screenshot, and writes a JSON result file.
+ * Designed to run inside a sandboxed environment.
+ */
+
+var system = require('system');
+var webpage = require('webpage');
+var fs = require('fs');
+
+// Configuration
+var targetUrl = '{{ target_url }}';
+var outputDir = '{{ output_dir }}';
+var screenshotPath = outputDir + '/screenshot.png';
+var resultPath = outputDir + '/capture_result.json';
+
+// Result object (Jasmine-like spec structure)
+var suiteResult = {
+    suite: 'Screenshot Capture',
+    specs: [],
+    url: targetUrl,
+    timestamp: new Date().toISOString()
+};
+
+function addSpec(description, passed, details) {
+    suiteResult.specs.push({
+        description: description,
+        passed: passed,
+        details: details || null
+    });
+}
+
+// Create the page
+var page = webpage.create();
+
+page.settings.resourceTimeout = 30000;
+page.settings.userAgent = 'SandboxCapture/1.0 PhantomJS/' + phantom.version.major + '.' + phantom.version.minor;
+page.viewportSize = { width: 1280, height: 1024 };
+
+var pageErrors = [];
+var resourceErrors = [];
+
+page.onError = function(msg, trace) {
+    pageErrors.push({ message: msg, trace: trace });
+};
+
+page.onResourceError = function(resourceError) {
+    resourceErrors.push({
+        message: resourceError.errorString,
+        url: resourceError.url
+    });
+};
+
+// Spec: Load the target URL
+var startTime = Date.now();
+
+page.open(targetUrl, function(status) {
+    var loadTime = Date.now() - startTime;
+
+    // Spec 1: Page should load successfully
+    addSpec(
+        'should load the target URL',
+        status === 'success',
+        { status: status, loadTimeMs: loadTime }
+    );
+
+    if (status !== 'success') {
+        addSpec('should capture a screenshot', false, { reason: 'Page failed to load' });
+        suiteResult.pageErrors = pageErrors;
+        suiteResult.resourceErrors = resourceErrors;
+        fs.write(resultPath, JSON.stringify(suiteResult, null, 2), 'w');
+        phantom.exit(1);
+        return;
+    }
+
+    // Spec 2: Page should have a title
+    var title = page.title;
+    addSpec(
+        'should have a page title',
+        title && title.length > 0,
+        { title: title }
+    );
+
+    // Wait for dynamic content to settle, then capture
+    setTimeout(function() {
+        // Spec 3: Should capture screenshot
+        try {
+            page.render(screenshotPath, { format: 'png', quality: 85 });
+            var screenshotExists = fs.exists(screenshotPath);
+            var screenshotSize = screenshotExists ? fs.size(screenshotPath) : 0;
+
+            addSpec(
+                'should capture a screenshot',
+                screenshotExists && screenshotSize > 0,
+                {
+                    path: screenshotPath,
+                    size: screenshotSize,
+                    exists: screenshotExists
+                }
+            );
+        } catch (e) {
+            addSpec('should capture a screenshot', false, { error: e.message });
+        }
+
+        // Spec 4: Page dimensions should be reasonable
+        var pageHeight = page.evaluate(function() {
+            return document.body ? document.body.scrollHeight : 0;
+        });
+        addSpec(
+            'should have non-zero page dimensions',
+            pageHeight > 0,
+            { scrollHeight: pageHeight }
+        );
+
+        // Record any errors
+        suiteResult.pageErrors = pageErrors;
+        suiteResult.resourceErrors = resourceErrors;
+        suiteResult.loadTimeMs = loadTime;
+        suiteResult.pageTitle = title;
+
+        // Summary
+        var passed = suiteResult.specs.filter(function(s) { return s.passed; }).length;
+        var failed = suiteResult.specs.filter(function(s) { return !s.passed; }).length;
+        suiteResult.summary = {
+            total: suiteResult.specs.length,
+            passed: passed,
+            failed: failed
+        };
+
+        // Write result
+        fs.write(resultPath, JSON.stringify(suiteResult, null, 2), 'w');
+
+        phantom.exit(failed > 0 ? 1 : 0);
+    }, 2000);
+});
+
+// Global timeout failsafe
+setTimeout(function() {
+    addSpec('should complete within timeout', false, { reason: 'Global 60s timeout reached' });
+    suiteResult.pageErrors = pageErrors;
+    suiteResult.resourceErrors = resourceErrors;
+    fs.write(resultPath, JSON.stringify(suiteResult, null, 2), 'w');
+    phantom.exit(2);
+}, 60000);

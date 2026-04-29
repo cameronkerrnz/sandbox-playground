@@ -1,0 +1,41 @@
+app/venv/
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+env.bak/
+.env
+.env.*
+
+# Node.js
+node_modules/
+lima/node_modules/
+package-lock.json
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# VSCode/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS/Editor
+.DS_Store
+Thumbs.db
+
+# Build/Output
+dist/
+build/
+*.egg-info/
+
+# Data/VMs
+data/
+.lima/
+.vagrant/

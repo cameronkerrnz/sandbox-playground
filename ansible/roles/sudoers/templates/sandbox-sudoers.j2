@@ -1,0 +1,16 @@
+# Sandbox application privileges for {{ app_user }}
+# These allow the Celery worker to set up and tear down network namespaces
+
+{{ app_user }} ALL=(root) NOPASSWD: /usr/local/sbin/bwrap-netns-setup.sh *
+{{ app_user }} ALL=(root) NOPASSWD: /usr/local/sbin/bwrap-netns-teardown.sh *
+{{ app_user }} ALL=(root) NOPASSWD: /usr/local/sbin/slirp-nftables-helper.sh *
+{{ app_user }} ALL=(root) NOPASSWD: /usr/local/sbin/nsjail-netns-setup.sh *
+{{ app_user }} ALL=(root) NOPASSWD: /sbin/ip netns *
+{{ app_user }} ALL=(root) NOPASSWD: /usr/bin/nsenter --net --target *
+{{ app_user }} ALL=(root) NOPASSWD: /usr/local/bin/nsjail --config *
+{{ app_user }} ALL=(root) NOPASSWD: /usr/bin/unshare *
+{{ app_user }} ALL=(root) NOPASSWD: /usr/local/bin/slirp4netns *
+{{ app_user }} ALL=(root) NOPASSWD: /usr/bin/kill *
+{{ app_user }} ALL=(root) NOPASSWD: /bin/kill *
+{{ app_user }} ALL=(root) NOPASSWD: /bin/bash /tmp/sandbox-in-*/_run_slirp.sh
+{{ app_user }} ALL=(root) NOPASSWD: /usr/bin/firejail --noprofile --chroot={{ chroot_dir }} *

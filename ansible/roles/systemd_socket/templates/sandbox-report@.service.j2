@@ -1,0 +1,20 @@
+[Unit]
+Description=Sandbox Report Handler (instance %i)
+After=systemd-sandbox-netns.service
+
+[Service]
+Type=simple
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+
+ExecStart=/usr/local/sbin/sandbox-report-wrapper.sh
+
+# Filesystem isolation is handled by bubblewrap (whitelist model).
+# systemd provides resource limits via cgroups:
+MemoryLimit=512M
+TasksMax=256
+
+# Timeout
+TimeoutStartSec=180
+TimeoutStopSec=10

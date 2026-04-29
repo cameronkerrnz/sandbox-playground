@@ -1,0 +1,269 @@
+#!/bin/bash
+# Build a minimal chroot for sandbox use.
+# This script copies specified binaries and all their shared library
+# dependencies into a self-contained directory tree.
+#
+# Maintainability: to add a new binary to the chroot, just add it to
+# the BINARIES list below and re-run this script (or re-provision).
+set -euo pipefail
+
+CHROOT="{{ chroot_dir }}"
+
+# -----------------------------------------------------------------------
+# Detect OS family and architecture for path differences
+# -----------------------------------------------------------------------
+if [ -f /etc/debian_version ]; then
+    NC_BINARY="/bin/nc.openbsd"
+    NC_LINK_TARGET="nc.openbsd"
+{% if ansible_architecture == "x86_64" %}
+    NSS_LIB_GLOB="/lib/x86_64-linux-gnu"
+{% else %}
+    NSS_LIB_GLOB="/lib/aarch64-linux-gnu"
+{% endif %}
+elif [ -f /etc/redhat-release ]; then
+    NC_BINARY="/usr/bin/ncat"
+    NC_LINK_TARGET="ncat"
+    NSS_LIB_GLOB="/lib64"
+fi
+
+# -----------------------------------------------------------------------
+# Binaries to include. Edit this list to add/remove tools.
+# -----------------------------------------------------------------------
+BINARIES=(
+    # Shell
+    /bin/bash
+
+    # Coreutils / basic tools
+    /bin/cat
+    /bin/ls
+    /bin/echo
+    /bin/grep
+    /bin/sed
+    /bin/rm
+    /bin/cp
+    /bin/mv
+    /bin/mkdir
+    /bin/chmod
+    /bin/readlink
+    /bin/mktemp
+    /bin/sleep
+    /bin/hostname
+    /bin/mount
+    "$NC_BINARY"
+    /bin/ln
+    /bin/dd
+
+    /usr/bin/touch
+    /usr/bin/find
+    /usr/bin/wc
+    /usr/bin/tr
+    /usr/bin/head
+    /usr/bin/tail
+    /usr/bin/awk
+    /usr/bin/tee
+    /usr/bin/id
+    /usr/bin/test
+    /usr/bin/expr
+    /usr/bin/dirname
+    /usr/bin/basename
+    /usr/bin/printf
+    /usr/bin/env
+    /usr/bin/sort
+    /usr/bin/uniq
+    /usr/bin/cut
+    /usr/bin/xargs
+    /usr/bin/seq
+    /usr/bin/nl
+    /usr/bin/realpath
+    /usr/bin/stat
+    /usr/bin/md5sum
+    /bin/date
+
+    # Networking
+    /usr/bin/curl
+
+    # Node.js (for Playwright)
+    /usr/bin/node
+)
+
+# PhantomJS: x86_64 only
+{% if ansible_architecture == "x86_64" %}
+BINARIES+=(
+    /usr/local/share/phantomjs-{{ phantomjs_version }}-linux-x86_64/bin/phantomjs
+)
+{% endif %}
+
+# -----------------------------------------------------------------------
+# Directory layout to include in addition to what ldd discovers.
+# -----------------------------------------------------------------------
+EXTRA_DIRS=(
+    /etc/ssl/certs
+    /etc/fonts
+    /usr/share/ca-certificates
+    /usr/share/fonts
+    /usr/share/fontconfig
+    /usr/local/lib/bats-core
+    /usr/local/libexec/bats-core
+)
+
+# Include Playwright browser and npm modules if available
+if [ -d /opt/playwright-browsers ]; then
+    EXTRA_DIRS+=( /opt/playwright-browsers )
+fi
+if [ -d /usr/lib/node_modules ]; then
+    EXTRA_DIRS+=( /usr/lib/node_modules )
+fi
+
+# -----------------------------------------------------------------------
+# Individual files/trees to copy verbatim.
+# -----------------------------------------------------------------------
+EXTRA_FILES=(
+    /etc/nsswitch.conf
+    /etc/hosts
+    /usr/local/bin/bats
+)
+
+# -----------------------------------------------------------------------
+echo "Building chroot at ${CHROOT} ..."
+
+# Clean and create base structure
+rm -rf "${CHROOT}"
+mkdir -p "${CHROOT}"/{bin,sbin,usr/bin,usr/local/bin,usr/local/share,lib,lib64,tmp,dev,proc,run,etc,var/tmp}
+
+# --- Helper: copy a file preserving its directory structure ---
+copy_to_chroot() {
+    local src="$1"
+    # Resolve symlinks to get the real file
+    local real
+    real="$(readlink -f "$src")"
+
+    # Copy the real file
+    local dest_dir="${CHROOT}/$(dirname "$real")"
+    mkdir -p "$dest_dir"
+    cp -a "$real" "${CHROOT}/${real}" 2>/dev/null || true
+
+    # If src was a symlink, recreate the symlink structure too
+    if [ "$src" != "$real" ]; then
+        local link_dir="${CHROOT}/$(dirname "$src")"
+        mkdir -p "$link_dir"
+        # Recreate relative or absolute symlink
+        cp -a "$src" "${CHROOT}/${src}" 2>/dev/null || true
+    fi
+}
+
+# --- Helper: copy a binary and all its shared library dependencies ---
+copy_binary_with_libs() {
+    local bin="$1"
+
+    if [ ! -e "$bin" ]; then
+        echo "  WARN: $bin not found, skipping"
+        return
+    fi
+
+    echo "  + $bin"
+    copy_to_chroot "$bin"
+
+    # Copy shared library dependencies
+    ldd "$bin" 2>/dev/null | grep -oP '(?<==> )\S+' | while read -r lib; do
+        if [ -n "$lib" ] && [ -e "$lib" ]; then
+            copy_to_chroot "$lib"
+        fi
+    done
+
+    # Also copy the dynamic linker
+    ldd "$bin" 2>/dev/null | grep -oP '/lib\S*ld-linux\S*' | while read -r ld; do
+        if [ -n "$ld" ] && [ -e "$ld" ]; then
+            copy_to_chroot "$ld"
+        fi
+    done
+}
+
+# --- Copy all binaries ---
+echo "Copying binaries..."
+for bin in "${BINARIES[@]}"; do
+    copy_binary_with_libs "$bin"
+done
+
+# --- Create convenience symlinks ---
+echo "Creating symlinks..."
+{% if ansible_architecture == "x86_64" %}
+# phantomjs symlink
+ln -sf "/usr/local/share/phantomjs-{{ phantomjs_version }}-linux-x86_64/bin/phantomjs" \
+    "${CHROOT}/usr/local/bin/phantomjs"
+{% endif %}
+
+# nc symlink (some scripts use 'nc')
+if [ -n "${NC_LINK_TARGET:-}" ]; then
+    ln -sf "$NC_LINK_TARGET" "${CHROOT}/bin/nc" 2>/dev/null || true
+fi
+
+# /usr/bin/env is needed by bats shebang
+if [ ! -e "${CHROOT}/usr/bin/env" ]; then
+    copy_binary_with_libs /usr/bin/env
+fi
+
+# --- Copy bats-core (shell scripts, not binaries) ---
+echo "Copying bats-core..."
+for f in "${EXTRA_FILES[@]}"; do
+    if [ -e "$f" ]; then
+        dest_dir="${CHROOT}/$(dirname "$f")"
+        mkdir -p "$dest_dir"
+        cp -a "$f" "${CHROOT}/${f}"
+    fi
+done
+
+# --- Copy directory trees ---
+echo "Copying extra directories..."
+for d in "${EXTRA_DIRS[@]}"; do
+    if [ -d "$d" ]; then
+        mkdir -p "${CHROOT}/${d}"
+        cp -a "$d/." "${CHROOT}/${d}/" 2>/dev/null || true
+    fi
+done
+
+# --- Minimal /etc ---
+echo "Setting up /etc..."
+echo "nameserver 8.8.8.8" > "${CHROOT}/etc/resolv.conf"
+echo "sandbox" > "${CHROOT}/etc/hostname"
+
+# NSS libraries for DNS resolution (needed by curl)
+for nss_lib in ${NSS_LIB_GLOB}/libnss_dns* ${NSS_LIB_GLOB}/libnss_files* ${NSS_LIB_GLOB}/libresolv*; do
+    if [ -e "$nss_lib" ]; then
+        copy_to_chroot "$nss_lib"
+    fi
+done
+
+# --- Create device nodes (firejail's --private-dev will handle /dev, ---
+# --- but we create a minimal set as fallback)                         ---
+echo "Creating /dev entries..."
+mknod -m 666 "${CHROOT}/dev/null"    c 1 3 2>/dev/null || true
+mknod -m 666 "${CHROOT}/dev/zero"    c 1 5 2>/dev/null || true
+mknod -m 444 "${CHROOT}/dev/urandom" c 1 9 2>/dev/null || true
+mknod -m 444 "${CHROOT}/dev/random"  c 1 8 2>/dev/null || true
+mkdir -p "${CHROOT}/dev/shm"
+
+# /dev/fd symlink for bats
+ln -sf /proc/self/fd "${CHROOT}/dev/fd" 2>/dev/null || true
+
+# --- Permissions ---
+chmod 1777 "${CHROOT}/tmp"
+chmod 1777 "${CHROOT}/var/tmp"
+
+# --- Sandbox I/O directories (owned by app user for no-sudo operation) ---
+mkdir -p "${CHROOT}/sandbox_input"
+mkdir -p "${CHROOT}/sandbox_output"
+chown {{ app_user }}:{{ app_group }} "${CHROOT}/sandbox_input" "${CHROOT}/sandbox_output"
+
+# --- Static directory for the app (read-only inside sandbox) ---
+STATIC_DIR="${CHROOT}/var/www/sandbox_app/sandbox_app/static"
+mkdir -p "$STATIC_DIR"
+if [ -f "{{ app_dir }}/sandbox_app/static/placeholder.txt" ]; then
+    cp "{{ app_dir }}/sandbox_app/static/placeholder.txt" "$STATIC_DIR/"
+fi
+chmod 555 "$STATIC_DIR"
+
+echo ""
+echo "Chroot built at ${CHROOT}"
+echo "  Total size: $(du -sh "${CHROOT}" | cut -f1)"
+echo "  Binary count: $(find "${CHROOT}" -type f -executable | wc -l)"
+echo "  Library count: $(find "${CHROOT}" -name '*.so*' -type f | wc -l)"

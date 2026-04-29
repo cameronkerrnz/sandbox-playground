@@ -1,0 +1,1 @@
+This file lives in the static directory. It should be readable but NOT writable from inside a sandbox.

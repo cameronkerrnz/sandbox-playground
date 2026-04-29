@@ -1,0 +1,25 @@
+#!/bin/bash
+# Privileged helper: tear down a network namespace and its veth pair
+# Usage: bwrap-netns-teardown.sh <namespace_name>
+set -euo pipefail
+
+NS_NAME="$1"
+NS_IP="{{ bwrap_netns_sandbox_ip }}"
+
+# Validate namespace name
+if ! [[ "$NS_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+    echo "ERROR: Invalid namespace name: $NS_NAME" >&2
+    exit 1
+fi
+
+# Remove NAT rule
+iptables -t nat -D POSTROUTING -s "${NS_IP}/32" -o enp0s3 -j MASQUERADE 2>/dev/null || true
+
+# Delete the veth pair (host end — the namespace end is auto-removed)
+SHORT="${NS_NAME: -6}"
+ip link del "vbh${SHORT}" 2>/dev/null || true
+
+# Delete the namespace
+ip netns del "$NS_NAME" 2>/dev/null || true
+
+echo "Namespace $NS_NAME torn down"

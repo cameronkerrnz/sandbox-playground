@@ -1,0 +1,9 @@
+---
+- name: Deploy sandbox sudoers rules
+  template:
+    src: sandbox-sudoers.j2
+    dest: /etc/sudoers.d/sandbox-app
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s

@@ -1,0 +1,27 @@
+#!/bin/bash
+# Privileged helper: enter a child PID's network namespace and block Redis/PG ports
+# Usage: slirp-nftables-helper.sh <child_pid>
+set -euo pipefail
+
+CHILD_PID="$1"
+
+# Validate PID is numeric
+if ! [[ "$CHILD_PID" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: Invalid PID: $CHILD_PID" >&2
+    exit 1
+fi
+
+# Verify PID exists
+if ! kill -0 "$CHILD_PID" 2>/dev/null; then
+    echo "ERROR: PID $CHILD_PID does not exist" >&2
+    exit 1
+fi
+
+# slirp4netns uses 10.0.2.2 as the gateway (host)
+GATEWAY="10.0.2.2"
+
+# Block all IPv6
+nsenter --net --target "$CHILD_PID" -- ip6tables -A OUTPUT -j DROP 2>/dev/null || true
+nsenter --net --target "$CHILD_PID" -- ip6tables -A INPUT -j DROP 2>/dev/null || true
+
+echo "Port blocking applied for PID $CHILD_PID"

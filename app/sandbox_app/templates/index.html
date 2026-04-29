@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sandbox Jail Playground</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header>
+    <h1>Sandbox Jail Playground</h1>
+    <p class="subtitle">A demonstration of Linux sandboxing technologies</p>
+  </header>
+
+  <main>
+    <section class="input-section">
+      <form id="url-form">
+        <label for="url-input">Target URL</label>
+        <div class="input-row">
+          <input type="url" id="url-input" placeholder="https://example.com" required>
+          <button type="submit" id="go-btn">Go</button>
+          <button type="button" id="refresh-btn" class="hidden">Refresh</button>
+        </div>
+      </form>
+      <div id="renderer-selector" class="renderer-selector"></div>
+      <div id="sandbox-selector" class="sandbox-selector"></div>
+    </section>
+
+    <section id="results" class="results-section hidden">
+      <div id="results-grid" class="results-grid"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Sandbox Jail Playground &mdash; A demonstration of Linux sandboxing technologies</p>
+  </footer>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

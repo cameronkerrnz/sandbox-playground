@@ -1,0 +1,15 @@
+[Unit]
+Description=Sandbox Report Socket (inetd-style sandbox handler)
+Requires=systemd-sandbox-netns.service
+After=systemd-sandbox-netns.service
+
+[Socket]
+ListenStream=/run/sandbox-report.sock
+SocketUser={{ app_user }}
+SocketGroup={{ app_group }}
+SocketMode=0660
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

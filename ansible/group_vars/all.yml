@@ -1,0 +1,52 @@
+---
+# Provisioning
+prov_app_dir: /opt/provision/app
+
+# Application
+app_user: sandboxer
+app_group: sandboxer
+app_dir: /var/www/sandbox_app
+data_dir: /data
+venv_dir: /var/www/sandbox_app.venv
+
+# Database
+db_name: sandbox_app
+db_user: sandbox
+db_password: "S4ndb0x_Secr3t!"
+
+# Redis
+redis_host: "127.0.0.1"
+redis_port: 6379
+redis_socket: /var/run/redis/redis.sock
+
+# Host networking
+host_ip: "192.168.56.10"
+
+# PhantomJS
+phantomjs_version: "2.1.1"
+
+# nsjail
+nsjail_repo: "https://github.com/google/nsjail.git"
+nsjail_version: "master"
+
+# Sandbox network ranges
+firejail_bridge_ip: "10.10.10.1"
+firejail_bridge_mask: "255.255.255.0"
+firejail_sandbox_ip: "10.10.10.2"
+
+bwrap_netns_host_ip: "10.20.20.1"
+bwrap_netns_sandbox_ip: "10.20.20.2"
+
+nsjail_host_ip: "10.30.30.1"
+nsjail_sandbox_ip: "10.30.30.2"
+
+# systemd socket sandbox
+systemd_socket_host_ip: "10.50.50.1"
+systemd_socket_sandbox_ip: "10.50.50.2"
+
+# Chroot
+chroot_dir: /opt/sandbox-chroot
+
+# Gunicorn
+gunicorn_bind: "127.0.0.1:8000"
+gunicorn_workers: 2

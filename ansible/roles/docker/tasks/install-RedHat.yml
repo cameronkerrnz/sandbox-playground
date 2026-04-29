@@ -1,0 +1,19 @@
+---
+- name: Install Docker prerequisites (RedHat)
+  package:
+    name:
+      - yum-utils
+    state: present
+
+- name: Add Docker CE repository (RedHat)
+  command: yum-config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+  args:
+    creates: /etc/yum.repos.d/docker-ce.repo
+
+- name: Install Docker CE (RedHat)
+  package:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+    state: present

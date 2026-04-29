@@ -1,0 +1,539 @@
+/* Sandbox Jail Playground Styles */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: #f5f7fa;
+  color: #333;
+  line-height: 1.6;
+}
+
+header {
+  background: #1a1a2e;
+  color: #fff;
+  padding: 1.5rem 2rem;
+  text-align: center;
+}
+
+header h1 {
+  font-size: 1.8rem;
+  margin-bottom: 0.3rem;
+}
+
+header .subtitle {
+  font-size: 0.95rem;
+  color: #a0a0c0;
+}
+
+main {
+  margin: 0;
+  padding: 1.5rem;
+}
+
+/* Input Section */
+.input-section {
+  background: #fff;
+  border-radius: 8px;
+  padding: 1.5rem;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  margin-bottom: 1.5rem;
+}
+
+/* Renderer selector */
+.renderer-selector {
+  margin-top: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.renderer-radio {
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.renderer-radio input {
+  cursor: pointer;
+}
+
+/* Sandbox selector checkboxes */
+.sandbox-selector {
+  margin-top: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.selector-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.sandbox-checkbox {
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sandbox-checkbox input {
+  cursor: pointer;
+}
+
+.input-section label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.input-row {
+  display: flex;
+  gap: 0.75rem;
+}
+
+#url-input {
+  flex: 1;
+  padding: 0.65rem 1rem;
+  font-size: 1rem;
+  border: 2px solid #ddd;
+  border-radius: 6px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+#url-input:focus {
+  border-color: #4a90d9;
+}
+
+/* Buttons */
+#go-btn,
+#refresh-btn {
+  padding: 0.65rem 2rem;
+  font-size: 1rem;
+  font-weight: 600;
+  border: 2px solid #4a90d9;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+  background: #4a90d9;
+  color: #fff;
+}
+
+#go-btn:hover,
+#refresh-btn:hover {
+  background: #357abd;
+  border-color: #357abd;
+}
+
+#go-btn:disabled {
+  background: #999;
+  border-color: #999;
+  cursor: not-allowed;
+}
+
+/* Refresh - secondary variant */
+#refresh-btn {
+  background: #fff;
+  color: #4a90d9;
+}
+
+#refresh-btn:hover {
+  background: #eef4fb;
+  border-color: #4a90d9;
+}
+
+#refresh-btn.hidden {
+  display: none;
+}
+
+/* Results Section */
+.results-section.hidden {
+  display: none;
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+.sandbox-col {
+  background: #fff;
+  border-radius: 8px;
+  padding: 1.25rem;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.sandbox-col h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid #eee;
+}
+
+/* Status Badges */
+.status-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.status-badge.pending {
+  background: #f0f0f0;
+  color: #666;
+}
+
+.status-badge.running {
+  background: #fff3cd;
+  color: #856404;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.status-badge.completed {
+  background: #d4edda;
+  color: #155724;
+}
+
+.status-badge.failed {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+/* Bats Summary */
+.bats-summary {
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.bats-summary .passed {
+  color: #28a745;
+  font-weight: 600;
+}
+
+.bats-summary .failed {
+  color: #dc3545;
+  font-weight: 600;
+}
+
+/* Screenshot */
+.screenshot-container {
+  margin-bottom: 0.75rem;
+  max-height: 300px;
+  overflow: hidden;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  position: relative;
+  cursor: pointer;
+}
+
+.screenshot-container.expanded {
+  max-height: none;
+}
+
+.screenshot-container img {
+  width: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: top;
+}
+
+.screenshot-link {
+  display: block;
+  text-align: center;
+  font-size: 0.8rem;
+  padding: 0.3rem 0;
+  color: #4a90d9;
+}
+
+.screenshot-container:not(.expanded)::after {
+  content: 'Click to expand';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3rem;
+  background: linear-gradient(transparent, rgba(255,255,255,0.95));
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 0.4rem;
+  font-size: 0.8rem;
+  color: #666;
+  pointer-events: none;
+}
+
+/* Pros & Cons */
+.pros-cons,
+.availability {
+  margin-bottom: 0.75rem;
+}
+
+.pros-cons summary,
+.availability summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: #666;
+  padding: 0.25rem 0;
+}
+
+.pros-cons-body {
+  margin-top: 0.5rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.pros-list h4 {
+  color: #28a745;
+  font-size: 0.82rem;
+  margin-bottom: 0.25rem;
+}
+
+.cons-list h4 {
+  color: #dc3545;
+  font-size: 0.82rem;
+  margin-bottom: 0.25rem;
+}
+
+.pros-list,
+.cons-list {
+  margin-bottom: 0.5rem;
+}
+
+.pros-list ul,
+.cons-list ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.pros-list li,
+.cons-list li {
+  margin-bottom: 0.2rem;
+}
+
+.best-for {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  background: #f0f7ff;
+  border-radius: 4px;
+  font-size: 0.82rem;
+}
+
+/* Availability */
+.availability-body {
+  margin-top: 0.5rem;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.avail-row {
+  margin-bottom: 0.25rem;
+}
+
+.avail-label {
+  font-weight: 600;
+}
+
+.avail-notes {
+  margin-top: 0.4rem;
+  color: #666;
+  font-style: italic;
+}
+
+/* Permissions in Pros & Cons */
+.permissions {
+  margin-top: 0.5rem;
+}
+
+.permissions h4 {
+  color: #6f42c1;
+  font-size: 0.82rem;
+  margin-bottom: 0.25rem;
+}
+
+.permissions p {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Human Commentary */
+.commentary {
+  margin-bottom: 0.75rem;
+}
+
+.commentary summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: #666;
+  padding: 0.25rem 0;
+}
+
+.commentary-body {
+  margin-top: 0.5rem;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.commentary-body h3 { font-size: 1rem; margin: 0.8rem 0 0.3rem; color: #1a1a2e; }
+.commentary-body h4 { font-size: 0.9rem; margin: 0.6rem 0 0.25rem; color: #333; }
+.commentary-body h5 { font-size: 0.85rem; margin: 0.5rem 0 0.2rem; color: #444; }
+.commentary-body h6 { font-size: 0.82rem; margin: 0.4rem 0 0.2rem; color: #555; }
+
+.commentary-body p {
+  margin: 0.4rem 0;
+}
+
+.commentary-body ul {
+  margin: 0.3rem 0;
+  padding-left: 1.2rem;
+}
+
+.commentary-body li {
+  margin-bottom: 0.15rem;
+}
+
+.commentary-body code {
+  background: #f0f0f0;
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+  font-size: 0.8rem;
+}
+
+.commentary-body pre {
+  background: #1a1a2e;
+  color: #e0e0e0;
+  padding: 0.75rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  overflow-x: auto;
+  margin: 0.4rem 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.commentary-body pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+.commentary-body blockquote {
+  border-left: 3px solid #ddd;
+  padding-left: 0.75rem;
+  color: #666;
+  margin: 0.4rem 0;
+}
+
+.commentary-body strong {
+  color: #1a1a2e;
+}
+
+/* Collapsible panels (shared) */
+.tap-output,
+.log-output,
+.sandbox-description,
+.sandbox-command {
+  margin-bottom: 0.75rem;
+}
+
+.tap-output summary,
+.log-output summary,
+.sandbox-description summary,
+.sandbox-command summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: #666;
+  padding: 0.25rem 0;
+}
+
+.tap-output pre,
+.log-output pre,
+.sandbox-command pre {
+  background: #1a1a2e;
+  color: #e0e0e0;
+  padding: 0.75rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  overflow-x: auto;
+  max-height: 300px;
+  overflow-y: auto;
+  margin-top: 0.5rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.sandbox-description pre {
+  background: #f8f9fa;
+  color: #333;
+  padding: 0.75rem;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  max-height: 300px;
+  overflow-y: auto;
+  margin-top: 0.5rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* TAP output coloring */
+.tap-output pre .tap-ok {
+  color: #28a745;
+}
+
+.tap-output pre .tap-not-ok {
+  color: #dc3545;
+}
+
+/* Error Message */
+.error-message {
+  color: #dc3545;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* Footer */
+footer {
+  text-align: center;
+  padding: 1.5rem;
+  color: #999;
+  font-size: 0.85rem;
+  margin-top: 2rem;
+}
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .results-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .results-grid {
+    grid-template-columns: 1fr;
+  }
+}

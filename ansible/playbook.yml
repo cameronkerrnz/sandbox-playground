@@ -1,0 +1,51 @@
+---
+- hosts: all
+  become: yes
+  vars_files:
+    - group_vars/all.yml
+
+  pre_tasks:
+    - name: Wait for automatic apt operations to finish
+      shell: while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 1; done
+      changed_when: false
+      when: ansible_os_family == "Debian"
+
+  roles:
+    # Phase 1: System fundamentals
+    - role: base
+    - role: sysctl
+
+    # Phase 2: Data services
+    - role: postgresql
+    - role: redis
+
+    # Phase 3: Sandbox tools
+    - role: firejail
+    - role: bubblewrap
+    - role: slirp4netns
+    - role: nsjail
+    - role: phantomjs
+    - role: playwright
+      when: not (ansible_distribution == "CentOS" and ansible_distribution_major_version == "7") and
+            not (ansible_distribution == "Ubuntu" and ansible_distribution_version is version("20.04", "<"))
+    - role: bats
+    - role: chroot
+    - role: docker
+    - role: systemd_socket
+
+    # Write PhantomJS-only renderer config when Playwright is not available
+    - role: phantomjs_only_renderer
+      when: (ansible_distribution == "CentOS" and ansible_distribution_major_version == "7") or
+            (ansible_distribution == "Ubuntu" and ansible_distribution_version is version("20.04", "<"))
+
+    # Phase 4: Security
+    - role: sudoers
+
+    # Phase 5: Application
+    - role: app_deploy
+
+    # Phase 6: Web server
+    - role: apache
+
+    # Phase 7: Healthcheck
+    - role: healthcheck

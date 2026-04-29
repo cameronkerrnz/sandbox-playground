@@ -1,0 +1,24 @@
+---
+- name: Check if bats is already installed
+  stat:
+    path: /usr/local/bin/bats
+  register: bats_bin
+
+- name: Clone bats-core
+  git:
+    repo: https://github.com/bats-core/bats-core.git
+    dest: /opt/bats-core
+    version: v1.9.0
+  when: not bats_bin.stat.exists
+
+- name: Install bats-core
+  command: /opt/bats-core/install.sh /usr/local
+  args:
+    creates: /usr/local/bin/bats
+  when: not bats_bin.stat.exists
+
+- name: Verify bats works
+  command: bats --version
+  register: bats_check
+  changed_when: false
+  failed_when: bats_check.rc != 0

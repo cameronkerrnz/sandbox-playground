@@ -1,0 +1,29 @@
+---
+- name: Add NodeSource repository (RedHat)
+  shell: |
+    curl -fsSL https://rpm.nodesource.com/setup_20.x | bash -
+  args:
+    creates: /etc/yum.repos.d/nodesource-el{{ ansible_distribution_major_version }}.repo
+
+- name: Install Node.js (RedHat)
+  package:
+    name: nodejs
+    state: present
+
+- name: Install Chromium dependencies (RedHat)
+  package:
+    name:
+      - nss
+      - atk
+      - at-spi2-atk
+      - cups-libs
+      - libdrm
+      - libxkbcommon
+      - libXcomposite
+      - libXdamage
+      - libXrandr
+      - mesa-libgbm
+      - pango
+      - alsa-lib
+      - libxshmfence
+    state: present

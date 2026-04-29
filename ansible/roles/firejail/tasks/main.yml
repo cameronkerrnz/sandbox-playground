@@ -1,0 +1,70 @@
+---
+- name: Install firejail
+  include_tasks: "install-{{ ansible_os_family }}.yml"
+
+- name: Enable chroot support in firejail config
+  lineinfile:
+    path: /etc/firejail/firejail.config
+    regexp: '^#?\s*chroot\s+'
+    line: 'chroot yes'
+  ignore_errors: yes
+
+- name: Enable networking in firejail config
+  lineinfile:
+    path: /etc/firejail/firejail.config
+    regexp: '^#?\s*network\s'
+    line: 'network yes'
+    firstmatch: yes
+  ignore_errors: yes
+
+- name: Ensure firejail config directory exists
+  file:
+    path: /etc/firejail
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy firejail netfilter rules
+  copy:
+    src: sandbox-filter.net
+    dest: /etc/firejail/sandbox-filter.net
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy bridge setup script
+  template:
+    src: bridge-setup.sh.j2
+    dest: /usr/local/sbin/firejail-bridge-setup.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy firejail bridge systemd service
+  copy:
+    content: |
+      [Unit]
+      Description=Firejail Bridge Network Setup
+      After=network.target
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/firejail-bridge-setup.sh
+      RemainAfterExit=yes
+
+      [Install]
+      WantedBy=multi-user.target
+    dest: /etc/systemd/system/firejail-bridge.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload systemd
+
+- name: Enable and start firejail bridge
+  systemd:
+    name: firejail-bridge
+    state: started
+    enabled: yes
+    daemon_reload: yes
+

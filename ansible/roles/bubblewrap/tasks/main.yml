@@ -1,0 +1,19 @@
+---
+- name: Install bubblewrap
+  include_tasks: "install-{{ ansible_os_family }}.yml"
+
+- name: Deploy bwrap-netns-setup.sh
+  template:
+    src: bwrap-netns-setup.sh.j2
+    dest: /usr/local/sbin/bwrap-netns-setup.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy bwrap-netns-teardown.sh
+  template:
+    src: bwrap-netns-teardown.sh.j2
+    dest: /usr/local/sbin/bwrap-netns-teardown.sh
+    owner: root
+    group: root
+    mode: "0755"

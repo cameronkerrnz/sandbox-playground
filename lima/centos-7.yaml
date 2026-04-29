@@ -1,0 +1,20 @@
+# Lima VM: CentOS 7 — oldest RedHat-based
+# x86_64 only. On Apple Silicon, Lima uses QEMU emulation (slower).
+# CentOS 7 is EOL; repos point to vault.centos.org.
+# Uses plain mode (CentOS 7's systemd is too old for Lima's guest agent).
+# Port 80 is forwarded via SSH tunnel; files are copied in via limactl cp.
+arch: "x86_64"
+plain: true
+firmware:
+  legacyBIOS: true
+cpus: 4
+memory: 3GiB
+disk: 20GiB
+
+images:
+  - location: "https://cloud.centos.org/centos/7/images/CentOS-7-x86_64-GenericCloud.qcow2"
+    arch: "x86_64"
+
+ssh:
+  localPort: 0
+  forwardAgent: false

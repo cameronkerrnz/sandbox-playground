@@ -1,0 +1,18 @@
+---
+- name: Install PostgreSQL (Debian)
+  apt:
+    name:
+      - postgresql
+      - postgresql-contrib
+      - libpq-dev
+      - python3-psycopg2
+    state: present
+
+- name: Discover PostgreSQL version
+  shell: ls /etc/postgresql/ | sort -V | tail -1
+  register: pg_version_result
+  changed_when: false
+
+- name: Set pg_hba_path fact (Debian)
+  set_fact:
+    pg_hba_path: "/etc/postgresql/{{ pg_version_result.stdout }}/main/pg_hba.conf"

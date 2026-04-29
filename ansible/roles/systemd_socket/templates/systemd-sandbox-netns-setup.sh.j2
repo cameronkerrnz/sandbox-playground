@@ -1,0 +1,65 @@
+#!/bin/bash
+set -euo pipefail
+
+NS_NAME="systemd-sandbox"
+HOST_IP="{{ systemd_socket_host_ip }}"
+SANDBOX_IP="{{ systemd_socket_sandbox_ip }}"
+REAL_HOST_IP="{{ host_ip }}"
+VETH_H="sdh0"
+VETH_N="sdn0"
+DEFAULT_IFACE=$(ip route show default | awk '/default/ {print $5; exit}')
+
+# Skip if already exists
+if ip netns list 2>/dev/null | grep -q "^${NS_NAME} "; then
+    echo "Namespace $NS_NAME already exists; will only replace firewall rules"
+else
+    ip netns add "$NS_NAME"
+    ip link add "$VETH_H" type veth peer name "$VETH_N"
+    ip link set "$VETH_N" netns "$NS_NAME"
+
+    ip addr add "${HOST_IP}/24" dev "$VETH_H" 2>/dev/null || true
+    ip link set "$VETH_H" up
+
+    ip netns exec "$NS_NAME" ip addr add "${SANDBOX_IP}/24" dev "$VETH_N"
+    ip netns exec "$NS_NAME" ip link set "$VETH_N" up
+    ip netns exec "$NS_NAME" ip link set lo up
+    ip netns exec "$NS_NAME" ip route add default via "$HOST_IP"
+fi
+
+# TODO: replace with nftables
+# This script would normally only be run when the system starts up, or is reprovisioned; still, it would be
+# preferable for the rules to be loaded more atomically.
+
+# NAT for internet access
+iptables -t nat -X
+iptables -t nat -A POSTROUTING -s "${SANDBOX_IP}/32" -o $DEFAULT_IFACE -j MASQUERADE
+
+# Firewall rules inside namespace
+
+ip netns exec "$NS_NAME" iptables -X
+ip netns exec "$NS_NAME" iptables -P INPUT DROP
+ip netns exec "$NS_NAME" iptables -P OUTPUT DROP
+ip netns exec "$NS_NAME" iptables -P FORWARD DROP
+
+ip netns exec "$NS_NAME" iptables -A OUTPUT -d "$REAL_HOST_IP" -p tcp --dport 80 -j ACCEPT
+ip netns exec "$NS_NAME" iptables -A OUTPUT -p tcp --dport 80 -j ACCEPT
+ip netns exec "$NS_NAME" iptables -A OUTPUT -p tcp --dport 443 -j ACCEPT
+ip netns exec "$NS_NAME" iptables -A OUTPUT -p udp --dport 53 -j ACCEPT
+ip netns exec "$NS_NAME" iptables -A OUTPUT -p tcp --dport 53 -j ACCEPT
+ip netns exec "$NS_NAME" iptables -A OUTPUT -o lo -j ACCEPT # to 127.0.0.1 inside the namespace
+ip netns exec "$NS_NAME" iptables -A OUTPUT -j LOG --log-prefix "${NS_NAME}:out_drop "
+ip netns exec "$NS_NAME" iptables -A OUTPUT -j AUDIT --type=drop
+ip netns exec "$NS_NAME" iptables -A OUTPUT -j DROP
+ip netns exec "$NS_NAME" ip6tables -A OUTPUT -j LOG --log-prefix "${NS_NAME}:out_drop "
+ip netns exec "$NS_NAME" ip6tables -A OUTPUT -j AUDIT --type=drop
+ip netns exec "$NS_NAME" ip6tables -A OUTPUT -j DROP
+
+ip netns exec "$NS_NAME" iptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+ip netns exec "$NS_NAME" iptables -A INPUT -j LOG --log-prefix "${NS_NAME}:in_drop "
+ip netns exec "$NS_NAME" iptables -A INPUT -j AUDIT --type=drop
+ip netns exec "$NS_NAME" iptables -A INPUT -j DROP
+ip netns exec "$NS_NAME" ip6tables -A INPUT -j LOG --log-prefix "${NS_NAME}:in_drop "
+ip netns exec "$NS_NAME" ip6tables -A INPUT -j AUDIT --type=drop
+ip netns exec "$NS_NAME" ip6tables -A INPUT -j DROP
+
+echo "Namespace $NS_NAME ready: sandbox=$SANDBOX_IP gateway=$HOST_IP"

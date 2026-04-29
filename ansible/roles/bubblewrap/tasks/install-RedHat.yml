@@ -1,0 +1,5 @@
+---
+- name: Install bubblewrap (RedHat)
+  package:
+    name: bubblewrap
+    state: present

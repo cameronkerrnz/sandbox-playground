@@ -1,0 +1,17 @@
+---
+- name: Deploy chroot build script
+  template:
+    src: build-chroot.sh.j2
+    dest: /usr/local/sbin/build-sandbox-chroot.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Build the sandbox chroot
+  command: /usr/local/sbin/build-sandbox-chroot.sh
+  register: chroot_build
+  changed_when: "'Chroot built' in chroot_build.stdout"
+
+- name: Show chroot build summary
+  debug:
+    msg: "{{ chroot_build.stdout_lines[-3:] }}"

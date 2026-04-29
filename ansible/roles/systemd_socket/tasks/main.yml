@@ -1,0 +1,80 @@
+---
+- name: Create libexec directory
+  file:
+    path: /usr/local/libexec
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy sandbox-report handler script
+  template:
+    src: sandbox-report-handler.py.j2
+    dest: /usr/local/libexec/sandbox-report-handler.py
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy sandbox-report wrapper script
+  template:
+    src: sandbox-report-wrapper.sh.j2
+    dest: /usr/local/sbin/sandbox-report-wrapper.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy systemd-sandbox netns setup script
+  template:
+    src: systemd-sandbox-netns-setup.sh.j2
+    dest: /usr/local/sbin/systemd-sandbox-netns-setup.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy systemd-sandbox netns teardown script
+  template:
+    src: systemd-sandbox-netns-teardown.sh.j2
+    dest: /usr/local/sbin/systemd-sandbox-netns-teardown.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy systemd-sandbox-netns oneshot service
+  template:
+    src: systemd-sandbox-netns.service.j2
+    dest: /etc/systemd/system/systemd-sandbox-netns.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy sandbox-report socket unit
+  template:
+    src: sandbox-report.socket.j2
+    dest: /etc/systemd/system/sandbox-report.socket
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy sandbox-report@ service template unit
+  template:
+    src: sandbox-report@.service.j2
+    dest: /etc/systemd/system/sandbox-report@.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Reload systemd daemon
+  systemd:
+    daemon_reload: yes
+
+- name: Enable and start systemd-sandbox-netns
+  systemd:
+    name: systemd-sandbox-netns
+    state: started
+    enabled: yes
+
+- name: Enable and start sandbox-report socket
+  systemd:
+    name: sandbox-report.socket
+    state: started
+    enabled: yes

@@ -1,0 +1,38 @@
+---
+- name: Enable CRB repository (RHEL 9+ for -devel packages)
+  shell: dnf config-manager --set-enabled crb
+  changed_when: true
+  failed_when: false
+  when: ansible_distribution_major_version | int >= 9
+
+- name: Install devtoolset for newer compiler (CentOS 7)
+  shell: |
+    yum install -y centos-release-scl
+    # Fix SCL repos to use vault (mirrors are dead)
+    # Fix all SCL repos to use vault (mirrors are dead)
+    for f in /etc/yum.repos.d/CentOS-SCL*.repo; do
+        [ -f "$f" ] || continue
+        sed -i 's|^mirrorlist=|#mirrorlist=|g' "$f"
+        sed -i 's|^#\s*mirrorlist=|#mirrorlist=|g' "$f"
+        sed -i 's|^# *baseurl=http://mirror.centos.org|baseurl=http://vault.centos.org|g' "$f"
+    done
+    yum install -y devtoolset-7-gcc devtoolset-7-gcc-c++
+  when: ansible_distribution == "CentOS" and ansible_distribution_major_version == "7"
+  changed_when: true
+
+- name: Install nsjail build dependencies (RedHat)
+  package:
+    name:
+      - autoconf
+      - bison
+      - flex
+      - gcc
+      - gcc-c++
+      - git
+      - protobuf-devel
+      - libnl3-devel
+      - libtool
+      - make
+      - pkgconfig
+      - protobuf-compiler
+    state: present

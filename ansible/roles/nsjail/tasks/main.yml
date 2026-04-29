@@ -1,0 +1,46 @@
+---
+- name: Install nsjail build dependencies
+  include_tasks: "install-{{ ansible_os_family }}.yml"
+
+- name: Select nsjail version based on compiler support
+  set_fact:
+    _nsjail_version: "{{ '3.0' if (ansible_distribution == 'Ubuntu' and ansible_distribution_version is version('20.04', '<')) or (ansible_distribution == 'CentOS' and ansible_distribution_major_version == '7') else nsjail_version }}"
+
+- name: Clone nsjail repository
+  git:
+    repo: "{{ nsjail_repo }}"
+    dest: /opt/nsjail-src
+    version: "{{ _nsjail_version }}"
+    force: yes
+    recursive: yes
+
+- name: Patch kafel and build nsjail
+  shell: |
+    cd /opt/nsjail-src
+    # Fix YYUSE -> (void) for bison 3.8+ compat (harmless on older bison)
+    sed -i 's/YYUSE(scanner)/(void)(scanner)/' kafel/src/parser.y 2>/dev/null || true
+    make clean 2>/dev/null || true
+    # Use devtoolset on CentOS 7 for C++14 support
+    if [ -f /opt/rh/devtoolset-7/enable ]; then
+      source /opt/rh/devtoolset-7/enable
+    fi
+    make -j$(nproc)
+  register: nsjail_build
+
+- name: Install nsjail binary
+  copy:
+    src: /opt/nsjail-src/nsjail
+    dest: /usr/local/bin/nsjail
+    remote_src: yes
+    owner: root
+    group: root
+    mode: "0755"
+  when: nsjail_build is changed or not ansible_check_mode
+
+- name: Deploy nsjail-netns-setup.sh
+  template:
+    src: nsjail-netns-setup.sh.j2
+    dest: /usr/local/sbin/nsjail-netns-setup.sh
+    owner: root
+    group: root
+    mode: "0755"

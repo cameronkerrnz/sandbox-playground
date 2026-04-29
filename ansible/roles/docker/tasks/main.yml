@@ -1,0 +1,67 @@
+---
+- name: Install Docker CE
+  include_tasks: "install-{{ ansible_os_family }}.yml"
+
+- name: Ensure Docker is started
+  systemd:
+    name: docker
+    state: started
+    enabled: yes
+
+- name: Add sandboxer user to docker group
+  user:
+    name: "{{ app_user }}"
+    groups: docker
+    append: yes
+
+- name: Create Docker network for sandboxes
+  command: >
+    docker network create
+    --driver bridge
+    --subnet 10.40.40.0/24
+    --gateway 10.40.40.1
+    -o com.docker.network.bridge.name=br-sandbox
+    sandbox-net
+  register: docker_net
+  changed_when: docker_net.rc == 0
+  failed_when: docker_net.rc != 0 and 'already exists' not in docker_net.stderr
+  ignore_errors: true
+
+- name: Create Docker build directory
+  file:
+    path: /opt/sandbox-docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Copy Dockerfile into VM
+  copy:
+    src: "{{ prov_app_dir }}/docker/Dockerfile"
+    dest: /opt/sandbox-docker/Dockerfile
+    remote_src: yes
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Check if sandbox Docker image exists
+  command: docker image inspect sandbox-runner
+  register: docker_image_check
+  changed_when: false
+  failed_when: false
+
+- name: Build sandbox Docker image
+  command: docker build -t sandbox-runner /opt/sandbox-docker/
+  register: docker_build
+  changed_when: docker_build.rc == 0
+  when: docker_image_check.rc != 0
+
+# FIXME: make this a permanent configuration so it is present when rebooted
+- name: Set up iptables rules for sandbox-net (block Redis/PG from containers)
+  shell: |
+    # Allow port 80 (Apache) from containers
+    iptables -C DOCKER-USER -i br-sandbox -p tcp --dport 80 -j ACCEPT 2>/dev/null || \
+      iptables -I DOCKER-USER -i br-sandbox -p tcp --dport 80 -j ACCEPT
+  args:
+    executable: /bin/bash
+  changed_when: false

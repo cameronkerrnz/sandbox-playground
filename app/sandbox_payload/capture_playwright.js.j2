@@ -1,0 +1,168 @@
+/**
+ * Playwright Screenshot Capture Script (Jasmine-style structure)
+ *
+ * Loads a target URL, captures a screenshot, and writes a JSON result file.
+ * Designed to run inside a sandboxed environment.
+ * Produces output identical to the PhantomJS capture.js.j2 script.
+ */
+
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+const targetUrl = '{{ target_url }}';
+const outputDir = '{{ output_dir }}';
+const screenshotPath = path.join(outputDir, 'screenshot.png');
+const resultPath = path.join(outputDir, 'capture_result.json');
+
+const suiteResult = {
+    suite: 'Screenshot Capture',
+    specs: [],
+    url: targetUrl,
+    timestamp: new Date().toISOString()
+};
+
+function addSpec(description, passed, details) {
+    suiteResult.specs.push({
+        description: description,
+        passed: passed,
+        details: details || null
+    });
+}
+
+const pageErrors = [];
+const resourceErrors = [];
+
+(async () => {
+    let browser;
+    const startTime = Date.now();
+
+    // Global timeout failsafe
+    const timeout = setTimeout(() => {
+        addSpec('should complete within timeout', false, { reason: 'Global 60s timeout reached' });
+        suiteResult.pageErrors = pageErrors;
+        suiteResult.resourceErrors = resourceErrors;
+        fs.writeFileSync(resultPath, JSON.stringify(suiteResult, null, 2));
+        process.exit(2);
+    }, 60000);
+
+    try {
+        browser = await chromium.launch({
+            args: ['--no-sandbox', '--disable-setuid-sandbox'],
+        });
+
+        const page = await browser.newPage({
+            viewport: { width: 1280, height: 1024 },
+            userAgent: 'SandboxCapture/1.0 Playwright/latest',
+        });
+
+        page.on('pageerror', (err) => {
+            pageErrors.push({ message: err.message, trace: err.stack });
+        });
+
+        page.on('requestfailed', (req) => {
+            resourceErrors.push({
+                message: req.failure()?.errorText || 'Unknown error',
+                url: req.url()
+            });
+        });
+
+        // Spec 1: Load the target URL
+        let status;
+        try {
+            const response = await page.goto(targetUrl, {
+                timeout: 30000,
+                waitUntil: 'load'
+            });
+            status = response && response.ok() ? 'success' : 'fail';
+        } catch (e) {
+            status = 'fail';
+        }
+        const loadTime = Date.now() - startTime;
+
+        addSpec(
+            'should load the target URL',
+            status === 'success',
+            { status: status, loadTimeMs: loadTime }
+        );
+
+        if (status !== 'success') {
+            addSpec('should capture a screenshot', false, { reason: 'Page failed to load' });
+            suiteResult.pageErrors = pageErrors;
+            suiteResult.resourceErrors = resourceErrors;
+            fs.writeFileSync(resultPath, JSON.stringify(suiteResult, null, 2));
+            clearTimeout(timeout);
+            await browser.close();
+            process.exit(1);
+            return;
+        }
+
+        // Spec 2: Page should have a title
+        const title = await page.title();
+        addSpec(
+            'should have a page title',
+            title && title.length > 0,
+            { title: title }
+        );
+
+        // Wait for dynamic content to settle
+        await page.waitForTimeout(2000);
+
+        // Spec 3: Should capture screenshot
+        try {
+            await page.screenshot({ path: screenshotPath, type: 'png' });
+            const stat = fs.statSync(screenshotPath);
+            addSpec(
+                'should capture a screenshot',
+                stat.size > 0,
+                {
+                    path: screenshotPath,
+                    size: stat.size,
+                    exists: true
+                }
+            );
+        } catch (e) {
+            addSpec('should capture a screenshot', false, { error: e.message });
+        }
+
+        // Spec 4: Page dimensions should be reasonable
+        const pageHeight = await page.evaluate(() => {
+            return document.body ? document.body.scrollHeight : 0;
+        });
+        addSpec(
+            'should have non-zero page dimensions',
+            pageHeight > 0,
+            { scrollHeight: pageHeight }
+        );
+
+        // Record errors
+        suiteResult.pageErrors = pageErrors;
+        suiteResult.resourceErrors = resourceErrors;
+        suiteResult.loadTimeMs = loadTime;
+        suiteResult.pageTitle = title;
+
+        // Summary
+        const passed = suiteResult.specs.filter(s => s.passed).length;
+        const failed = suiteResult.specs.filter(s => !s.passed).length;
+        suiteResult.summary = {
+            total: suiteResult.specs.length,
+            passed: passed,
+            failed: failed
+        };
+
+        // Write result
+        fs.writeFileSync(resultPath, JSON.stringify(suiteResult, null, 2));
+
+        clearTimeout(timeout);
+        await browser.close();
+        process.exit(failed > 0 ? 1 : 0);
+    } catch (e) {
+        addSpec('should complete without error', false, { error: e.message });
+        suiteResult.pageErrors = pageErrors;
+        suiteResult.resourceErrors = resourceErrors;
+        fs.writeFileSync(resultPath, JSON.stringify(suiteResult, null, 2));
+        clearTimeout(timeout);
+        if (browser) await browser.close();
+        process.exit(1);
+    }
+})();

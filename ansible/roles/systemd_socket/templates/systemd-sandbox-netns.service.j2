@@ -1,0 +1,12 @@
+[Unit]
+Description=Create network namespace for systemd sandbox
+After=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/systemd-sandbox-netns-setup.sh
+ExecStop=/usr/local/sbin/systemd-sandbox-netns-teardown.sh
+
+[Install]
+WantedBy=multi-user.target

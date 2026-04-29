@@ -1,0 +1,8 @@
+---
+- name: Write PhantomJS-only renderer config (Playwright not supported on this OS)
+  copy:
+    content: '{"available": ["phantomjs"], "default": "phantomjs"}'
+    dest: /etc/sandbox-renderers.json
+    owner: root
+    group: root
+    mode: "0644"

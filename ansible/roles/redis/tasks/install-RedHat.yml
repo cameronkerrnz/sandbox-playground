@@ -1,0 +1,5 @@
+---
+- name: Install Redis (RedHat)
+  package:
+    name: redis
+    state: present

@@ -1,0 +1,25 @@
+---
+- name: Install bubblewrap (Debian)
+  apt:
+    name: bubblewrap
+    state: present
+
+- name: Deploy AppArmor profile for bwrap (Ubuntu 24.04+ userns restriction)
+  copy:
+    content: |
+      abi <abi/4.0>,
+      include <tunables/global>
+
+      profile bwrap /usr/bin/bwrap flags=(unconfined) {
+        userns,
+      }
+    dest: /etc/apparmor.d/bwrap
+    owner: root
+    group: root
+    mode: "0644"
+  register: bwrap_apparmor
+  when: ansible_distribution == "Ubuntu" and ansible_distribution_version is version("24.04", ">=")
+
+- name: Load bwrap AppArmor profile
+  command: apparmor_parser -r /etc/apparmor.d/bwrap
+  when: bwrap_apparmor is changed

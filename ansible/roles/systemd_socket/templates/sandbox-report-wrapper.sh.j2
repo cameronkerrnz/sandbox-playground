@@ -1,0 +1,49 @@
+#!/bin/bash
+set -euo pipefail
+
+RESOLV=$(mktemp)
+echo "nameserver 8.8.8.8" > "$RESOLV"
+chmod 644 "$RESOLV"
+
+# Build bwrap args
+BWRAP_ARGS=(
+    --unshare-pid
+    --unshare-uts
+    --unshare-ipc
+    --hostname sandbox
+    --proc /proc
+    --dev /dev
+    --tmpfs /tmp
+    --tmpfs /run
+    --ro-bind /usr /usr
+    --ro-bind /lib /lib
+    --ro-bind /bin /bin
+    --ro-bind /sbin /sbin
+    --ro-bind "$RESOLV" /etc/resolv.conf
+    --ro-bind /etc/ssl /etc/ssl
+    --ro-bind /etc/nsswitch.conf /etc/nsswitch.conf
+    --ro-bind /etc/hosts /etc/hosts
+    --ro-bind /etc/fonts /etc/fonts
+    --ro-bind /usr/local/bin /usr/local/bin
+    --ro-bind /usr/local/lib /usr/local/lib
+    --ro-bind /usr/local/share /usr/local/share
+    --ro-bind /usr/local/libexec /usr/local/libexec
+    --ro-bind {{ app_dir }}/sandbox_app/static {{ app_dir }}/sandbox_app/static
+    --ro-bind /opt/playwright-browsers /opt/playwright-browsers
+    --die-with-parent
+)
+
+# Conditionally include /lib64 if it exists
+if [[ -d /lib64 ]]; then
+    BWRAP_ARGS+=(--ro-bind /lib64 /lib64)
+fi
+
+if [ $# -gt 0 ]; then
+    BWRAP_ARGS+=("$@")
+else
+    BWRAP_ARGS+=(/usr/bin/python3 /usr/local/libexec/sandbox-report-handler.py)
+fi
+
+exec nsenter --net=/var/run/netns/systemd-sandbox -- \
+    runuser -u {{ app_user }} -- \
+    bwrap "${BWRAP_ARGS[@]}"

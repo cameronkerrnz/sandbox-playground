@@ -1,0 +1,37 @@
+---
+- name: Check if firejail is available in repos
+  shell: yum info firejail 2>/dev/null || dnf info firejail 2>/dev/null
+  register: firejail_available
+  changed_when: false
+  failed_when: false
+
+- name: Install firejail from repos (RedHat)
+  package:
+    name: firejail
+    state: present
+  when: firejail_available.rc == 0
+
+- name: Install firejail from source (RedHat, when not in repos)
+  when: firejail_available.rc != 0
+  block:
+    - name: Install firejail build dependencies
+      package:
+        name:
+          - gcc
+          - make
+          - which
+        state: present
+
+    - name: Clone firejail repository
+      git:
+        repo: https://github.com/netblue30/firejail.git
+        dest: /opt/firejail-src
+        version: master
+        depth: 1
+
+    - name: Build and install firejail
+      shell: |
+        cd /opt/firejail-src
+        ./configure && make -j$(nproc) && make install
+      args:
+        creates: /usr/local/bin/firejail

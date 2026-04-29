@@ -1,0 +1,31 @@
+# Firejail netfilter rules for sandbox confinement
+# Applied inside the sandbox's network namespace via --netfilter
+
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT DROP [0:0]
+
+# Allow loopback
+-A INPUT -i lo -j ACCEPT
+-A OUTPUT -o lo -j ACCEPT
+
+# Allow established/related connections
+-A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+
+# Allow outbound to host port 80 (Apache) — IPv4 TCP only
+-A OUTPUT -d 10.10.10.1 -p tcp --dport 80 -j ACCEPT
+
+# Allow outbound HTTP/HTTPS to the internet
+-A OUTPUT -p tcp --dport 80 -j ACCEPT
+-A OUTPUT -p tcp --dport 443 -j ACCEPT
+
+# Allow DNS
+-A OUTPUT -p udp --dport 53 -j ACCEPT
+-A OUTPUT -p tcp --dport 53 -j ACCEPT
+
+# Drop everything else
+-A OUTPUT -j AUDIT --type=drop
+-A OUTPUT -j DROP
+
+COMMIT

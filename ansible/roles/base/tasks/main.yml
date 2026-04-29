@@ -1,0 +1,35 @@
+---
+- name: Install packages
+  include_tasks: "install-{{ ansible_os_family }}.yml"
+
+- name: Create sandboxer system user
+  user:
+    name: "{{ app_user }}"
+    system: yes
+    shell: /bin/bash
+    home: "/home/{{ app_user }}"
+    create_home: yes
+
+- name: Ensure /data directory exists
+  file:
+    path: "{{ data_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+
+- name: Create private sentinel file (readable by app, invisible to sandboxes)
+  copy:
+    content: "This is a private file. If you can read this from inside a sandbox, confinement is broken!\n"
+    dest: "{{ data_dir }}/private.txt"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0640"
+
+- name: Ensure app directory exists
+  file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"

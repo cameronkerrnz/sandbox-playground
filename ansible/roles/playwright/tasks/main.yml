@@ -1,0 +1,34 @@
+---
+- name: Install Node.js
+  include_tasks: "install-{{ ansible_os_family }}.yml"
+
+- name: Install Playwright globally
+  npm:
+    name: playwright
+    global: yes
+    state: present
+
+- name: Install Playwright Chromium browser
+  command: npx playwright install chromium
+  args:
+    creates: /opt/playwright-browsers/chromium-*
+  environment:
+    PLAYWRIGHT_BROWSERS_PATH: /opt/playwright-browsers
+
+- name: Check if PhantomJS is functional
+  command: phantomjs --version
+  register: phantomjs_functional
+  changed_when: false
+  failed_when: false
+
+- name: Determine available renderers
+  set_fact:
+    available_renderers: "{{ ['playwright'] + (['phantomjs'] if phantomjs_functional.rc == 0 else []) }}"
+
+- name: Write renderer availability config
+  copy:
+    content: "{{ {'available': available_renderers, 'default': 'playwright'} | to_json }}"
+    dest: /etc/sandbox-renderers.json
+    owner: root
+    group: root
+    mode: "0644"

@@ -1,0 +1,26 @@
+---
+- name: Install httpd (RedHat)
+  package:
+    name:
+      - httpd
+      - mod_ssl
+    state: present
+
+- name: Deploy sandbox app vhost (RedHat)
+  template:
+    src: sandbox-app-redhat.conf.j2
+    dest: /etc/httpd/conf.d/sandbox-app.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart apache
+
+- name: Remove default welcome page (RedHat)
+  file:
+    path: /etc/httpd/conf.d/welcome.conf
+    state: absent
+  notify: restart apache
+
+- name: Allow httpd to connect to network backends (SELinux)
+  command: setsebool -P httpd_can_network_connect 1
+  changed_when: true

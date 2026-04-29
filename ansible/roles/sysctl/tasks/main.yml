@@ -1,0 +1,23 @@
+---
+- name: Enable unprivileged user namespaces (Debian only)
+  ansible.posix.sysctl:
+    name: kernel.unprivileged_userns_clone
+    value: "1"
+    sysctl_file: /etc/sysctl.d/99-sandbox.conf
+    reload: yes
+  when: ansible_os_family == "Debian"
+
+- name: Enable IPv4 forwarding
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_file: /etc/sysctl.d/99-sandbox.conf
+    reload: yes
+
+- name: Enable firewall -j LOG to be forwarded to host
+  ansible.posix.sysctl:
+    name: net.netfilter.nf_log_all_netns
+    value: "1"
+    sysctl_file: /etc/sysctl.d/99-sandbox.conf
+    reload: yes
+    

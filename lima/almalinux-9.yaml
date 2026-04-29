@@ -1,0 +1,17 @@
+# Lima VM: AlmaLinux 9 — latest stable RedHat-based
+cpus: 4
+memory: 4GiB
+disk: 20GiB
+
+images:
+  - location: "https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2"
+    arch: "x86_64"
+  - location: "https://repo.almalinux.org/almalinux/9/cloud/aarch64/images/AlmaLinux-9-GenericCloud-latest.aarch64.qcow2"
+    arch: "aarch64"
+
+# No host mounts — files are copied in via 'make provision-*'
+mounts: []
+
+portForwards:
+  - guestPort: 80
+    hostPort: 8080

@@ -1,0 +1,51 @@
+---
+- name: Install PostgreSQL
+  include_tasks: "install-{{ ansible_os_family }}.yml"
+
+- name: Ensure PostgreSQL is started
+  systemd:
+    name: postgresql
+    state: started
+    enabled: yes
+
+- name: Create database user
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+    role_attr_flags: CREATEDB
+
+- name: Create application database
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: "{{ db_name }}"
+    owner: "{{ db_user }}"
+
+- name: Enable uuid-ossp extension
+  become_user: postgres
+  community.postgresql.postgresql_ext:
+    name: uuid-ossp
+    db: "{{ db_name }}"
+
+- name: Deploy pg_hba.conf
+  template:
+    src: pg_hba.conf.j2
+    dest: "{{ pg_hba_path }}"
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  notify: restart postgresql
+
+- name: Flush handlers to apply pg_hba.conf
+  meta: flush_handlers
+
+- name: Grant all privileges on tables to app user
+  become_user: postgres
+  shell: |
+    psql -d {{ db_name }} -c "GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO {{ db_user }};"
+    psql -d {{ db_name }} -c "GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO {{ db_user }};"
+    psql -d {{ db_name }} -c "GRANT USAGE ON SCHEMA public TO {{ db_user }};"
+    psql -d {{ db_name }} -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL PRIVILEGES ON TABLES TO {{ db_user }};"
+  args:
+    executable: /bin/bash
+  changed_when: false

@@ -1,0 +1,5 @@
+---
+- name: Install firejail (Debian)
+  apt:
+    name: firejail
+    state: present

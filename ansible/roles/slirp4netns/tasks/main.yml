@@ -1,0 +1,16 @@
+---
+- name: Download slirp4netns binary
+  get_url:
+    url: "https://github.com/rootless-containers/slirp4netns/releases/download/v1.1.12/slirp4netns-{{ ansible_architecture }}"
+    dest: /usr/local/bin/slirp4netns
+    mode: "0755"
+    owner: root
+    group: root
+
+- name: Deploy slirp-nftables-helper.sh
+  template:
+    src: slirp-nftables-helper.sh.j2
+    dest: /usr/local/sbin/slirp-nftables-helper.sh
+    owner: root
+    group: root
+    mode: "0755"
